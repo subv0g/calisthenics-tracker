@@ -1,16 +1,94 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Calisthenics Tracker</title>
-  <style>
-    body { background: #0f1115; color: #fff; font-family: sans-serif; padding: 24px; }
-    h1 { color: #b6f23c; }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calisthenics Tracker</title>
+<style>
+  body { background:#0f1115; color:#fff; font-family:sans-serif; margin:0; padding:20px; }
+  h1 { color:#b6f23c; font-size:26px; }
+  .card { display:block; width:100%; box-sizing:border-box; background:#1b1f27; color:#fff;
+    border:0; border-radius:16px; padding:18px; margin-bottom:12px; text-align:left; font-size:17px; }
+  .day { color:#b6f23c; font-size:13px; display:block; margin-bottom:4px; }
+  .info { color:#a8adb8; font-size:15px; margin:6px 0 0; }
+  .back { background:#b6f23c; border:0; border-radius:12px; padding:12px 20px; font-size:16px; }
+</style>
 </head>
 <body>
-  <h1>Calisthenics Tracker</h1>
-  <p>My app is starting!</p>
+<main id="screen"></main>
+
+<script>
+// Each exercise: [name, sets, reps or time, rest]
+const week = [
+  { day:"Monday", title:"Push + Core", list:[
+    ["Standard Push-ups",3,"12–15 reps","90 sec"],
+    ["Decline Push-ups",3,"8–12 reps","90 sec"],
+    ["Diamond Push-ups",2,"8–10 reps","90 sec"],
+    ["Pike Push-ups",3,"8–10 reps","120 sec"],
+    ["Planche Lean",2,"10–15 sec","60 sec"],
+    ["Hollow Body Hold",3,"25 sec","60 sec"]]},
+  { day:"Tuesday", title:"Legs + Conditioning", list:[
+    ["Squats",3,"15 reps","60 sec"],
+    ["Split Squats",3,"10 each leg","90 sec"],
+    ["Jump Squats",2,"8 reps","90 sec"],
+    ["Reverse Lunges",2,"12 reps","60 sec"],
+    ["Single-leg Glute Bridge",3,"10 each leg","60 sec"],
+    ["Calf Raises",3,"20 reps","45 sec"]]},
+  { day:"Wednesday", title:"Pull + Core", list:[
+    ["Pull-ups",3,"5–8 reps","120 sec"],
+    ["Chin-ups",2,"6–8 reps","120 sec"],
+    ["Scapular Pull-ups",2,"8 reps","90 sec"],
+    ["Reverse Snow Angels",3,"12 reps","60 sec"],
+    ["Superman Hold",2,"20 sec","60 sec"],
+    ["Reverse Crunches",3,"12 reps","60 sec"]]},
+  { day:"Thursday", title:"Recovery", list:[
+    ["Gentle Walking",1,"10 min","No rest"],
+    ["Shoulder Mobility",2,"10 reps","30 sec"],
+    ["Hip Mobility",2,"10 reps","30 sec"],
+    ["Wrist Mobility",2,"30 sec","30 sec"]]},
+  { day:"Friday", title:"Full Body", list:[
+    ["Push-ups",2,"12 reps","90 sec"],
+    ["Archer Push-up Progression",2,"5 each side","90 sec"],
+    ["Pull-ups",2,"5 reps","120 sec"],
+    ["Squats",3,"15 reps","60 sec"],
+    ["Mountain Climbers",2,"20 reps","45 sec"],
+    ["Plank Shoulder Taps",2,"16 reps","60 sec"]]},
+  { day:"Saturday", title:"Calisthenics Skills", list:[
+    ["Frog Stand",3,"10–15 sec","60 sec"],
+    ["Wall Handstand Practice",3,"15–20 sec","90 sec"],
+    ["Tuck L-sit",3,"10–15 sec","60 sec"],
+    ["Hollow Body Hold",3,"25 sec","60 sec"],
+    ["Wrist Conditioning",2,"30 sec","30 sec"]]},
+  { day:"Sunday", title:"Complete Rest", list:[] }
+];
+
+const screen = document.getElementById("screen");
+
+function showHome() {
+  screen.innerHTML = "<h1>My Week</h1>" + week.map((d, i) =>
+    `<button class="card" onclick="location.hash=${i}">
+       <span class="day">${d.day}</span>${d.title}
+     </button>`).join("");
+}
+
+function showDay(d) {
+  const cards = d.list.map(([name, sets, reps, rest]) =>
+    `<div class="card"><b>${name}</b>
+       <p class="info">${sets} sets × ${reps}<br>Rest: ${rest}</p>
+     </div>`).join("");
+  screen.innerHTML =
+    `<button class="back" onclick="location.hash=''">← Back</button>
+     <h1>${d.day}: ${d.title}</h1>` +
+    (cards || "<p>Rest day. No workout today.</p>");
+  window.scrollTo(0, 0);
+}
+
+function render() {
+  const d = week[location.hash.slice(1)];
+  d ? showDay(d) : showHome();
+}
+window.onhashchange = render;
+render();
+</script>
 </body>
 </html>
