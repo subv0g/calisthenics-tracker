@@ -12,9 +12,11 @@
   .day { color:#b6f23c; font-size:13px; display:block; margin-bottom:4px; }
   .info { color:#a8adb8; font-size:15px; margin:6px 0 10px; }
   .back { background:#b6f23c; border:0; border-radius:12px; padding:12px 20px; font-size:16px; }
-  .set { background:#2a303b; color:#fff; border:0; border-radius:10px;
-    padding:12px 16px; margin:0 8px 8px 0; font-size:15px; }
-  .set.on { background:#b6f23c; color:#000; font-weight:bold; }
+  button.b { background:#2a303b; color:#fff; border:0; border-radius:10px;
+    padding:12px 14px; margin:0 8px 8px 0; font-size:14px; }
+  button.on { background:#b6f23c; color:#000; font-weight:bold; }
+  button:disabled { opacity:.35; }
+  progress { width:100%; height:12px; accent-color:#b6f23c; }
 </style>
 </head>
 <body>
@@ -73,32 +75,62 @@ monday.setDate(monday.getDate() - (monday.getDay() + 6) % 7);
 const key = "done-" + monday.toDateString();
 let done = JSON.parse(localStorage.getItem(key) || "{}");
 
+function exercise(i, j) {
+  const sets = week[i].list[j][1];
+  const skipped = !!done[`skip-${i}-${j}`];
+  let finished = 0;
+  for (let n = 0; n < sets; n++) if (!skipped && done[`${i}-${j}-${n}`]) finished++;
+  return { sets, skipped, finished, complete: finished === sets };
+}
+
 function count(i) {
-  let finished = 0, total = 0;
-  week[i].list.forEach((ex, j) => {
-    for (let n = 0; n < ex[1]; n++) {
-      total++;
-      if (done[`${i}-${j}-${n}`]) finished++;
-    }
+  const c = { sets:0, finished:0, ex:0, complete:0, skipped:0 };
+  week[i].list.forEach((_, j) => {
+    const e = exercise(i, j);
+    c.sets += e.sets; c.finished += e.finished; c.ex++;
+    if (e.complete) c.complete++;
+    if (e.skipped) c.skipped++;
   });
-  return { finished, total };
+  return c;
+}
+
+function bar(finished, total) {
+  const percent = total ? Math.round(finished / total * 100) : 0;
+  return `<progress value="${percent}" max="100"></progress> ${percent}%`;
 }
 
 function status(i) {
   const c = count(i);
-  if (!c.total) return "Rest day";
-  if (c.finished === c.total) return "✅ COMPLETED";
-  return `${c.finished} / ${c.total} sets done`;
+  if (!c.ex) return "Rest day";
+  if (c.complete === c.ex) return "✅ COMPLETED";
+  return `${c.finished} / ${c.sets} sets done`;
 }
 
-function toggle(id) {
-  done[id] = !done[id];
+function save() {
   localStorage.setItem(key, JSON.stringify(done));
   render();
 }
 
+function toggle(id) { done[id] = !done[id]; save(); }
+
+function setAll(i, j, value) {
+  for (let n = 0; n < week[i].list[j][1]; n++) done[`${i}-${j}-${n}`] = value;
+  done[`skip-${i}-${j}`] = false;
+  save();
+}
+
+function skip(i, j, value) { done[`skip-${i}-${j}`] = value; save(); }
+
+function button(text, action, on, off) {
+  return `<button class="b ${on ? "on" : ""}" ${off ? "disabled" : ""}
+    onclick="${action}">${text}</button>`;
+}
+
 function showHome() {
-  screen.innerHTML = "<h1>My Week</h1>" + week.map((d, i) =>
+  let total = 0, finished = 0;
+  week.forEach((_, i) => { const c = count(i); total += c.sets; finished += c.finished; });
+  screen.innerHTML = "<h1>My Week</h1><p>Weekly progress</p>" +
+    bar(finished, total) + "<br><br>" + week.map((d, i) =>
     `<button class="card" onclick="location.hash=${i}">
        <span class="day">${d.day}</span>${d.title}
        <p class="info">${status(i)}</p>
@@ -106,22 +138,31 @@ function showHome() {
 }
 
 function showDay(i) {
-  const d = week[i];
+  const d = week[i], c = count(i);
   const cards = d.list.map(([name, sets, reps, rest], j) => {
-    let buttons = "", left = sets;
+    const e = exercise(i, j);
+    let setButtons = "";
     for (let n = 0; n < sets; n++) {
-      const id = `${i}-${j}-${n}`;
-      if (done[id]) left--;
-      buttons += `<button class="set ${done[id] ? "on" : ""}"
-        onclick="toggle('${id}')">${done[id] ? "✓ " : ""}Set ${n + 1}</button>`;
+      const id = `${i}-${j}-${n}`, on = done[id] && !e.skipped;
+      setButtons += button((on ? "✓ " : "") + "Set " + (n + 1), `toggle('${id}')`, on, e.skipped);
     }
+    const label = e.skipped ? "⏭ SKIPPED" : e.complete ? "✅ COMPLETED" :
+      `Done: ${e.finished} | Left: ${sets - e.finished}`;
     return `<div class="card"><b>${name}</b>
-      <p class="info">${sets} sets × ${reps}<br>Rest: ${rest}<br>
-      Done: ${sets - left} | Left: ${left}</p>${buttons}</div>`;
+      <p class="info">${sets} sets × ${reps}<br>Rest: ${rest}<br>${label}</p>
+      ${setButtons}<br>
+      ${button("COMPLETE", `setAll(${i},${j},true)`, false, e.skipped)}
+      ${button("RESTART", `setAll(${i},${j},false)`)}
+      ${e.skipped ? button("RESTORE", `skip(${i},${j},false)`)
+                  : button("SKIP", `skip(${i},${j},true)`)}
+    </div>`;
   }).join("");
+  const summary = c.ex ? `${bar(c.finished, c.sets)}
+    <p class="info">Exercises: ${c.complete} done, ${c.ex - c.complete} remaining
+    (${c.skipped} skipped)<br>Sets: ${c.finished} done, ${c.sets - c.finished} remaining</p>` : "";
   screen.innerHTML =
     `<button class="back" onclick="location.hash=''">← Back</button>
-     <h1>${d.day}: ${d.title}</h1><p>${status(i)}</p>` + cards;
+     <h1>${d.day}: ${d.title}</h1><p>${status(i)}</p>${summary}${cards}`;
 }
 
 function render() {
