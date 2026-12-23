@@ -10,8 +10,11 @@
   .card { display:block; width:100%; box-sizing:border-box; background:#1b1f27; color:#fff;
     border:0; border-radius:16px; padding:18px; margin-bottom:12px; text-align:left; font-size:17px; }
   .day { color:#b6f23c; font-size:13px; display:block; margin-bottom:4px; }
-  .info { color:#a8adb8; font-size:15px; margin:6px 0 0; }
+  .info { color:#a8adb8; font-size:15px; margin:6px 0 10px; }
   .back { background:#b6f23c; border:0; border-radius:12px; padding:12px 20px; font-size:16px; }
+  .set { background:#2a303b; color:#fff; border:0; border-radius:10px;
+    padding:12px 16px; margin:0 8px 8px 0; font-size:15px; }
+  .set.on { background:#b6f23c; color:#000; font-weight:bold; }
 </style>
 </head>
 <body>
@@ -64,30 +67,68 @@ const week = [
 
 const screen = document.getElementById("screen");
 
+// Progress is saved separately for each week (starting Monday)
+const monday = new Date();
+monday.setDate(monday.getDate() - (monday.getDay() + 6) % 7);
+const key = "done-" + monday.toDateString();
+let done = JSON.parse(localStorage.getItem(key) || "{}");
+
+function count(i) {
+  let finished = 0, total = 0;
+  week[i].list.forEach((ex, j) => {
+    for (let n = 0; n < ex[1]; n++) {
+      total++;
+      if (done[`${i}-${j}-${n}`]) finished++;
+    }
+  });
+  return { finished, total };
+}
+
+function status(i) {
+  const c = count(i);
+  if (!c.total) return "Rest day";
+  if (c.finished === c.total) return "✅ COMPLETED";
+  return `${c.finished} / ${c.total} sets done`;
+}
+
+function toggle(id) {
+  done[id] = !done[id];
+  localStorage.setItem(key, JSON.stringify(done));
+  render();
+}
+
 function showHome() {
   screen.innerHTML = "<h1>My Week</h1>" + week.map((d, i) =>
     `<button class="card" onclick="location.hash=${i}">
        <span class="day">${d.day}</span>${d.title}
+       <p class="info">${status(i)}</p>
      </button>`).join("");
 }
 
-function showDay(d) {
-  const cards = d.list.map(([name, sets, reps, rest]) =>
-    `<div class="card"><b>${name}</b>
-       <p class="info">${sets} sets × ${reps}<br>Rest: ${rest}</p>
-     </div>`).join("");
+function showDay(i) {
+  const d = week[i];
+  const cards = d.list.map(([name, sets, reps, rest], j) => {
+    let buttons = "", left = sets;
+    for (let n = 0; n < sets; n++) {
+      const id = `${i}-${j}-${n}`;
+      if (done[id]) left--;
+      buttons += `<button class="set ${done[id] ? "on" : ""}"
+        onclick="toggle('${id}')">${done[id] ? "✓ " : ""}Set ${n + 1}</button>`;
+    }
+    return `<div class="card"><b>${name}</b>
+      <p class="info">${sets} sets × ${reps}<br>Rest: ${rest}<br>
+      Done: ${sets - left} | Left: ${left}</p>${buttons}</div>`;
+  }).join("");
   screen.innerHTML =
     `<button class="back" onclick="location.hash=''">← Back</button>
-     <h1>${d.day}: ${d.title}</h1>` +
-    (cards || "<p>Rest day. No workout today.</p>");
-  window.scrollTo(0, 0);
+     <h1>${d.day}: ${d.title}</h1><p>${status(i)}</p>` + cards;
 }
 
 function render() {
-  const d = week[location.hash.slice(1)];
-  d ? showDay(d) : showHome();
+  const i = location.hash.slice(1);
+  week[i] ? showDay(Number(i)) : showHome();
 }
-window.onhashchange = render;
+window.onhashchange = () => { render(); window.scrollTo(0, 0); };
 render();
 </script>
 </body>
